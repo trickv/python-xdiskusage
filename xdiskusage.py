@@ -11,8 +11,10 @@
 #
 # This file is a Python/tkinter port of xdiskusage, derived from its source.
 # Changes from the original: rewritten in Python using tkinter instead of
-# FLTK; PostScript printing replaced with a canvas PostScript export; labels
-# drawn single-line. Port begun 2026 by Patrick van Staveren.
+# FLTK; PostScript printing replaced with a canvas PostScript export; box
+# labels drawn as two separate single-line items (name over size) because
+# multi-line canvas text does not paint on macOS Tk 9. Port begun 2026 by
+# Patrick van Staveren.
 # Upstream original: git://git.code.sf.net/p/xdiskusage/git
 #
 # This program is free software; you can redistribute it and/or modify it
@@ -719,26 +721,50 @@ def _build_gui():
             scale = (self.ch - 1) / self.current_root.size
             self._draw([self.current_root], 0, 0, scale, 0.0)
 
-        def _fit_label(self, n, maxw):
-            """Build a single-line "name  size" label that fits in maxw px,
-            truncating the name with an ellipsis if necessary."""
-            if maxw <= 4:
+        def _fit(self, text, maxw):
+            """Truncate `text` with an ellipsis so it fits within maxw pixels."""
+            if maxw <= 4 or not text:
                 return ""
-            name = n.name or ""
-            full = f"{name}  {formatk(n.size)}"
-            if self.font.measure(full) <= maxw:
-                return full
-            if self.font.measure(name) <= maxw:
-                return name
+            if self.font.measure(text) <= maxw:
+                return text
             ell = "…"
-            lo, hi = 0, len(name)
+            lo, hi = 0, len(text)
             while lo < hi:
                 mid = (lo + hi + 1) // 2
-                if self.font.measure(name[:mid] + ell) <= maxw:
+                if self.font.measure(text[:mid] + ell) <= maxw:
                     lo = mid
                 else:
                     hi = mid - 1
-            return name[:lo] + ell if lo else ""
+            return text[:lo] + ell if lo else ""
+
+        def _draw_label(self, n, X, Y, W, H):
+            """Label a box like the original: name above its size, vertically
+            centered. Drawn as two separate single-line items (not one
+            multi-line item) because multi-line canvas text does not paint on
+            macOS Tk 9."""
+            maxw = W - 8
+            if maxw <= 4:
+                return
+            c = self.canvas
+            cy = Y + H / 2
+            lh = self._lineh
+            if H >= 2 * lh:
+                name = self._fit(n.name, maxw)
+                if not name:
+                    return
+                c.create_text(X + 4, cy - lh / 2, anchor="w", text=name,
+                              fill="black", font=self.font)
+                size = self._fit(formatk(n.size), maxw)
+                if size:
+                    c.create_text(X + 4, cy + lh / 2, anchor="w", text=size,
+                                  fill="black", font=self.font)
+            elif H > lh:
+                # too short for two lines: one centered "name  size" line
+                label = self._fit(f"{n.name}  {formatk(n.size)}", maxw) \
+                    or self._fit(n.name, maxw)
+                if label:
+                    c.create_text(X + 4, cy, anchor="w", text=label,
+                                  fill="black", font=self.font)
 
         def _draw(self, nodes, column, row, scale, offset):
             if column >= self.ncols:
@@ -761,14 +787,7 @@ def _build_gui():
                     c.create_rectangle(X, Y, X + W, Y + H,
                                        fill="white", outline="black")
                     if n.name and H > self._lineh:
-                        # Single line anchored at the top-left of the box, so
-                        # it is visible even in a very tall box. (Multi-line
-                        # canvas text does not paint reliably on macOS Tk 9.)
-                        label = self._fit_label(n, W - 8)
-                        if label:
-                            c.create_text(X + 4, Y + 2, anchor="nw",
-                                          text=label, fill="black",
-                                          font=self.font)
+                        self._draw_label(n, X, Y, W, H)
                     if column + 1 < self.ncols and n.children:
                         hidden = n.hidden_child_size()
                         if hidden > 0:

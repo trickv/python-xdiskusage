@@ -140,10 +140,10 @@ what `df` knows that `du` could not see:
 
 - The original is FLTK/C++; this is a from-scratch tkinter reimplementation —
   no FLTK is involved or required.
-- Each box is labelled with a single line (`name  size`) anchored at its
-  top-left corner, truncated with `…` to fit. (The original centred a
-  two-line label; multi-line canvas text does not paint reliably on macOS
-  Tk 9, and a top-left label is easier to find in a tall box anyway.)
+- Each box is labelled with the folder name above its size, vertically
+  centred (matching the original), truncated with `…` to fit. The two lines
+  are drawn as two separate single-line items because multi-line canvas text
+  does not paint reliably on macOS Tk 9.
 - Printing in the original shells out to `lpr`/PostScript. Here, `p` exports
   the current canvas to a `.ps` file via Tk's built-in PostScript writer.
 - Sizes are assumed to be kilobytes, so always run `du` with `-k` (the

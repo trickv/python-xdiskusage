@@ -50,6 +50,7 @@ LICENSE file.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -352,6 +353,14 @@ def run_du(path: str, all_files: bool):
         proc.wait()
 
 
+# A "df -P" row is: Filesystem  1024-blocks  Used  Available  Capacity  Mount
+# Both the device and the mount point may contain spaces (e.g. an SMB share or
+# "/Volumes/Macintosh HD"), so we don't split on whitespace and count columns.
+# Instead we anchor on the three integer columns, the capacity token, and a
+# mount path beginning with "/" that runs to the end of the line.
+_DF_RE = re.compile(r"^.+?\s+(\d+)\s+(\d+)\s+(\d+)\s+\S+\s+(/.*?)\s*$")
+
+
 def get_disks():
     """Run df and return a list of Disk records (mirrors reload_cb)."""
     try:
@@ -361,16 +370,11 @@ def get_disks():
         raise DuParseError(f"could not run {' '.join(DF_ARGS)}: {e}") from e
     disks = []
     for line in out.splitlines():
-        words = line.split()
-        if len(words) < 5 or not words[-1].startswith("/"):
-            continue
-        try:
-            total = int(words[-5])
-            used = int(words[-4])
-            avail = int(words[-3])
-        except ValueError:
-            continue
-        disks.append(Disk(words[-1], total, used, avail))
+        m = _DF_RE.match(line)
+        if not m:
+            continue  # header row, blank line, or non-"/" mount
+        total, used, avail, mount = m.groups()
+        disks.append(Disk(mount, int(total), int(used), int(avail)))
     return disks
 
 

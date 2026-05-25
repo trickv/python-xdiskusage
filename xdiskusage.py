@@ -628,6 +628,8 @@ def _build_gui():
             self.redraw()
 
         def set_columns(self, n):
+            # state["ncols"] is the process-wide preference new windows inherit,
+            # so record the user's choice even if this window already shows n.
             state["ncols"] = n
             if n == self.ncols:
                 return

@@ -68,6 +68,12 @@ else:  # linux and friends
     DU_ARGS = ["du", "-k", "-x"]
     DF_ARGS = ["df", "-k", "-P"]
 
+# Cap on path depth. The C original used MAXDEPTH=100; we allow more but still
+# bound it so pathological/hostile input cannot drive the recursive tree
+# walkers (sort_tree, visible_depth) past Python's recursion limit. Paths
+# deeper than this have their tail attributed to the node at the cap.
+MAX_DEPTH = 256
+
 
 # --------------------------------------------------------------------------
 # Number formatting
@@ -207,6 +213,9 @@ def parse_du(lines, disk: Disk | None = None):
                 root.name = "/"
             pathstr = pathstr[1:]
         parts = [seg for seg in pathstr.split("/") if seg]
+        if len(parts) > MAX_DEPTH:
+            # truncate very deep paths (the size lands on the capped ancestor)
+            parts = parts[:MAX_DEPTH]
         newdepth = len(parts)
         saw_data = True
 

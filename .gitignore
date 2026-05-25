@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# uv
+.uv/
+
+# Editor / OS
+.DS_Store
+*.swp
+
+# xdiskusage PostScript exports
+*.ps

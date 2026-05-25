@@ -52,7 +52,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 # --------------------------------------------------------------------------
 # Platform-specific du/df commands (mirrors the #ifdef block in xdiskusage.C).
